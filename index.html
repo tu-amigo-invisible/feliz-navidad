@@ -24,15 +24,17 @@ button:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
 <body>
 <style>
 #nieve{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#carta{position:relative;min-height:100dvh;display:grid;align-content:start;justify-items:center;padding:clamp(28px,5.5vh,90px) 14px 176px;pointer-events:none}
-#carta article{pointer-events:auto;max-width:420px;width:100%;padding:7px;font-size:15px;line-height:1.36;border-radius:22px;background:repeating-linear-gradient(45deg,var(--rojo) 0 12px,#fff 12px 24px);box-shadow:0 14px 40px #03170f99;animation:cae .8s cubic-bezier(.2,1.2,.4,1) both}
+#carta{position:relative;min-height:100dvh;display:grid;align-content:start;justify-items:center;padding:clamp(26px,5vh,90px) 14px 176px;pointer-events:none}
+#carta article{pointer-events:auto;max-width:420px;width:100%;padding:7px;font-size:14.5px;line-height:1.33;border-radius:22px;background:repeating-linear-gradient(45deg,var(--rojo) 0 12px,#fff 12px 24px);box-shadow:0 14px 40px #03170f99;animation:cae .8s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes cae{from{transform:translateY(-60px) rotate(3deg);opacity:0}}
 #carta article div{background:var(--papel);border-radius:14px;padding:11px 15px 11px}
 #carta h1{font-size:28px;line-height:1.05;margin:0 0 6px;color:var(--rojo)}
 #carta p{margin:0 0 6px;text-wrap:pretty}
-#carta .firma{font-size:17px;margin:6px 0 8px}
+#carta .firma{font-size:16px;margin:4px 0 7px}
 #abrir{background:var(--rojo);color:#fff;width:100%;min-height:44px;border-radius:22px;font-size:19px}
-#pista{position:fixed;inset:auto 0 12px;text-align:center;margin:0;color:#24503f;font-weight:600;font-size:15px;pointer-events:none}
+#pista{position:fixed;left:50%;bottom:3px;translate:-50% 0;background:none;color:#1c4a39;font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:4px 18px;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+#carta article{transition:translate .45s,opacity .45s,visibility .45s}
+.juego #carta article{translate:0 -115%;opacity:0;visibility:hidden}
 </style>
 <canvas id="nieve" aria-label="Roscón, un caniche toy marrón, corre por la nieve detrás de una bola de Navidad"></canvas>
 <main id="carta"><article><div>
@@ -43,7 +45,7 @@ button:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
 <p class="firma">Un beso enorme, tu amigo invisible</p>
 <button id="abrir">Ver mi regalo</button>
 </div></article></main>
-<p id="pista">Lánzale la bola a Roscón</p>
+<button id="pista">Jugar con Roscón</button>
 
 <style>
 #visor{position:fixed;inset:0;height:100dvh;color:var(--papel);overflow:hidden}
@@ -83,10 +85,10 @@ const rizo=(rx,ry,p,sem=1)=>{
     q.strokeStyle=y/ry+x/rx*.3+(r()-.5)*.9<0?p.l:p.d;q.globalAlpha=.75;const u=r()*TAU;q.beginPath();q.arc(x,y,1.6+r()*1.7,u,u+4);q.stroke()}
   return{t,w:(rx+m)*2,h:(ry+m)*2}};
 const pon=(s,x,y,a=0)=>{g.save();g.translate(x,y);g.rotate(a);g.drawImage(s.t,-s.w/2,-s.h/2,s.w,s.h);g.restore()};
-const P={cuerpo:rizo(35,19,PELO,1),pecho:rizo(18,20,PELO,2),cuello:rizo(12,15,PELO,9),craneo:rizo(17,16,PELO,3),mono:rizo(16,13,PELO,4),oreja:rizo(8,16,LEJOS,5),morro:rizo(11,7,{c:'#8f5a36',l:'#b58055',d:'#6d4124'},6),cola:rizo(9,9,PELO,7),
+const P={cuerpo:rizo(35,19,PELO,1),pecho:rizo(18,20,PELO,2),cuello:rizo(12,15,PELO,9),craneo:rizo(17,16,PELO,3),mono:rizo(16,13,PELO,4),oreja:rizo(8,16,LEJOS,5),morro:rizo(11,7,{c:'#8f5a36',l:'#b58055',d:'#6d4124'},6),cola:[5.4,5.2,4.9,4.5,4,3.4,2.8].map((r,i)=>rizo(r,r,PELO,20+i)),
   muslo:rizo(9,12,PELO,8),pata:rizo(7,11,PELO,10),muslo2:rizo(9,12,LEJOS,8),pata2:rizo(7,11,LEJOS,10)};
 
-const perro={x:90,v:0,y:0,vy:0,dir:1,giro:1,fase:0},bola={x:250,y:0,vx:260,vy:-300,r:17,a:0,cogida:false};
+const perro={x:90,v:0,y:0,vy:0,dir:1,giro:1,fase:0},bola={x:250,y:0,vx:260,vy:-300,r:17,a:0,cogida:false,pase:0};
 const pierna=(x,y,a,rod,lejos)=>{
   g.save();g.translate(x,y);g.rotate(a);pon(lejos?P.muslo2:P.muslo,0,7);g.translate(0,16);g.rotate(rod);pon(lejos?P.pata2:P.pata,0,8);
   g.fillStyle=lejos?'#3a200f':'#4b2a16';g.beginPath();g.ellipse(3,19,7.5,4,0,0,TAU);g.fill();g.restore()};
@@ -98,7 +100,8 @@ function dibujaPerro(t){
   const am=.95*c,del=(o)=>s(f+o)*am-(aire?.7:0),tra=(o)=>s(f+2.5+o)*am+(aire?.6:0),dob=(o,q)=>Math.max(0,q*s(f+o+1.4))*1.1*c;
   pierna(-25,-37,tra(.5),dob(3,1),1);pierna(23,-37,del(.5),-dob(.5,-1)*-1,1);
   // cola
-  const w=s(t*(c>.2?16:11))*.28;g.save();g.translate(-32,-54);g.rotate(-.55+w);g.strokeStyle=PELO.c;g.lineWidth=7;g.lineCap='round';g.beginPath();g.moveTo(0,4);g.lineTo(0,-15);g.stroke();pon(P.cola,0,-21);g.restore();
+  const w=s(t*(c>.2?16:11))*.2;g.save();g.translate(-33,-53);g.rotate(w);
+  P.cola.forEach((r,i)=>{const u=i/6;pon(r,-17*Math.sin(u*2.1),-27*u*(.45+.55*u))});g.restore();
   pon(P.cuerpo,-3,-47);pierna(-26,-37,tra(0),dob(2.5,1),0);pierna(22,-37,del(0),dob(0,1),0);pon(P.pecho,23,-49);pon(P.cuello,33,-63,.45);
   // bufanda
   g.save();g.translate(33,-61);g.rotate(.45);g.fillStyle='#c3272f';g.beginPath();g.roundRect(-15,-5,30,10,5);g.fill();g.fillStyle='#fff8ec';for(const x of[-9,0,9])g.fillRect(x-1.5,-5,3,10);g.restore();
@@ -125,7 +128,7 @@ function dibujaBola(){
 const copos=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:azar(1,3.2),v:azar(.03,.09),f:azar(0,9)}));
 function preparar(){
   const D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=lz.clientHeight||innerHeight;lz.width=W*D;lz.height=H*D;g.setTransform(D,0,0,D,0,0);
-  k=lim(W/570,.66,1.15);bola.r=Math.max(17,13/k);suelo=H-44;
+  k=lim(W/800,.48,1.1);bola.r=Math.max(17,12/k);suelo=H-54;
   fondo=document.createElement('canvas');fondo.width=W*D;fondo.height=H*D;const q=fondo.getContext('2d');q.scale(D,D);
   const abeto=(x,y,h,c)=>{for(let i=0;i<4;i++){const a=y-h*(.12+i*.2),w=h*(.34-i*.07);q.fillStyle=c;q.beginPath();q.moveTo(x-w,a);q.quadraticCurveTo(x,a+h*.05,x+w,a);q.lineTo(x,a-h*.32);q.fill();
     q.fillStyle='#e9f3ee';q.beginPath();q.moveTo(x-w*.42,a-h*.187);q.quadraticCurveTo(x,a-h*.12,x+w*.42,a-h*.187);q.lineTo(x,a-h*.325);q.fill()}};
@@ -141,28 +144,36 @@ function guirnalda(t){
   for(let i=0;i<n;i++)for(let u=.1;u<1;u+=.2,j++){const x=(i+u)*a,y=4+80*u*(1-u)+6,on=.55+.45*Math.sin(t*2.2+j*1.9);
     g.globalAlpha=on*.35;g.fillStyle=C[j%4];g.beginPath();g.arc(x,y+3,13,0,TAU);g.fill();g.globalAlpha=1;g.beginPath();g.ellipse(x,y+3,4.6,6.6,0,0,TAU);g.fill();g.fillStyle='#062218';g.fillRect(x-2.5,y-6,5,5)}}
 
+// bola.pase: 0 libre (la mueve quien juega), 1 empujada hacia la pared, 2 rebotada (no toca a Roscón), 3 ya ha caído al otro lado
 function mover(d,t){
-  const b=bola,p=perro,r=b.r*k;
+  const b=bola,p=perro,r=b.r*k,hoc=74*k;
   if(!b.cogida){
     b.vy+=1500*d;b.x+=b.vx*d;b.y+=b.vy*d;
-    if(b.y>suelo-r){b.y=suelo-r;b.vy=b.vy>70?-b.vy*.58:0;if(b.pase===1){b.vx*=.3;b.vy*=.75;b.pase=2}b.vx*=Math.exp(-(b.pase?3:.9)*d)}
+    if(b.y>suelo-r){b.y=suelo-r;
+      if(b.pase===2){b.pase=3;b.vx*=.25;b.vy*=.7}
+      b.vy=b.vy>70?-b.vy*.58:0;b.vx*=Math.exp(-(b.pase===3?3:.9)*d)}
     if(b.y<r){b.y=r;b.vy=Math.abs(b.vy)*.5}
-    if(b.x<r){b.x=r;b.vx=Math.abs(b.vx)*.8}if(b.x>W-r){b.x=W-r;b.vx=-Math.abs(b.vx)*.8}
+    const lado=b.x<r?1:b.x>W-r?-1:0;
+    if(lado){b.x=lado>0?r:W-r;
+      if(b.pase===1){b.pase=2;b.vx=lado*Math.abs(b.vx);p.dir=lado} // rebota: Roscón se gira y sale detrás
+      else b.vx=lado*Math.abs(b.vx)*.8}
     b.a+=b.vx/r*d}
-  const hoc=74*k,dx=b.x-p.x;
-  if(Math.abs(dx)>30*k)p.dir=Math.sign(dx);
-  let meta=b.x-p.dir*(hoc+r*.6);meta=lim(meta,44*k,W-44*k);
-  const vmax=Math.max(270,W*.42),e=meta-p.x,q=quieto&&!b.tocada?0:lim(e*7,-vmax,vmax);
-  p.v+=(q-p.v)*Math.min(1,d*7);p.x+=p.v*d;p.fase+=Math.abs(p.v)*d/(13*k);
-  p.giro+=(p.dir-p.giro)*Math.min(1,d*14);
-  // salta si la bola está en alto
-  if(b.cogida&&p.y>=0&&b.y<suelo-95*k&&Math.abs(dx)<120*k&&!quieto)p.vy=-430;
+  // Mira siempre hacia donde corre
+  const dx=b.x-p.x;
+  if((b.pase===0||b.pase===3)&&Math.abs(dx)>34*k)p.dir=Math.sign(dx);
+  const vmax=lim(W*.5,185,520),meta=lim(b.x-p.dir*(hoc+r*.5),40*k,W-40*k),falta=(meta-p.x)*p.dir;
+  // Solo avanza de frente, nunca marcha atrás
+  const q=quieto&&!b.tocada?0:p.dir*lim(falta*8,0,vmax);
+  if(p.v*p.dir<0)p.v=0;
+  p.v+=(q-p.v)*Math.min(1,d*8);p.x+=p.v*d;p.fase+=Math.abs(p.v)*d/(17*k);
+  p.giro+=(p.dir-p.giro)*Math.min(1,d*18);
+  if(b.cogida&&p.y>=0&&b.y<suelo-95*k&&Math.abs(dx)<120*k&&!quieto)p.vy=-lim(430*Math.sqrt(k),300,430);
   p.vy+=1500*d;p.y=Math.min(0,p.y+p.vy*d);if(p.y===0)p.vy=0;
-  // Al alcanzarla, la lanza por encima de sí mismo hasta el otro lado de la pantalla
-  const lejos=(b.x-p.x)*p.dir;
-  if(!b.cogida&&!quieto&&t>(b.libre||0)&&lejos>-34*k&&lejos<hoc+r+8&&b.y>suelo-70*k){
-    const m=Math.min(80,W*.17),destino=b.x<W/2?W-m-azar(0,20):m+azar(0,20),T=lim(.8+W/3500,.9,1.2);
-    b.vx=(destino-b.x)/T;b.vy=-(1500*T/2-(suelo-r-b.y)/T);b.pase=1;b.libre=t+T*.85}
+  // Empuja la bola contra la pared con la fuerza justa para que, tras rebotar, caiga al otro lado
+  const lejos=dx*p.dir;
+  if(!b.cogida&&!quieto&&(b.pase===0||b.pase===3)&&t>(b.libre||0)&&lejos>-34*k&&lejos<hoc+r+6&&b.y>suelo-70*k){
+    const pared=p.dir>0?W-r:r,otro=p.dir>0?r+W*.09:W-r-W*.09,camino=Math.abs(pared-b.x)+Math.abs(pared-otro),T=lim(.85+camino/2600,1,1.5);
+    b.vx=p.dir*camino/T;b.vy=-(1500*T/2-(suelo-r-b.y)/T);b.pase=1}
 }
 let antes=0;
 function cuadro(ms){
@@ -175,6 +186,7 @@ function cuadro(ms){
   if(carta){mover(d,t);dibujaPerro(quieto?0:t);dibujaBola()}
   requestAnimationFrame(cuadro)}
 
+document.getElementById('pista').onclick=e=>{e.currentTarget.textContent=document.body.classList.toggle('juego')?'Volver a la carta':'Jugar con Roscón';scrollTo(0,0)};
 let dedo=[];
 const pos=e=>({x:e.clientX,y:e.clientY,t:e.timeStamp});
 lz.addEventListener('pointerdown',e=>{const p=pos(e);bola.tocada=true;bola.pase=0;lz.setPointerCapture(e.pointerId);
