@@ -92,11 +92,29 @@ const perro={x:90,v:0,y:0,vy:0,dir:1,giro:1,fase:0},bola={x:250,y:0,vx:260,vy:-3
 const pierna=(x,y,a,rod,lejos)=>{
   g.save();g.translate(x,y);g.rotate(a);pon(lejos?P.muslo2:P.muslo,0,7);g.translate(0,16);g.rotate(rod);pon(lejos?P.pata2:P.pata,0,8);
   g.fillStyle=lejos?'#3a200f':'#4b2a16';g.beginPath();g.ellipse(3,19,7.5,4,0,0,TAU);g.fill();g.restore()};
+// Vista frontal para la mitad del giro: v va de -0.5 (casi a la izquierda) a 0.5
+function deFrente(v,t){
+  const cab=v*44,s=Math.sin;
+  g.save();g.translate(-v*44,-52);g.rotate(-v*.8+s(t*14)*.2);P.cola.forEach((r,i)=>pon(r,-v*i*3,-i*4.4));g.restore();
+  pierna(-10-v*26,-35,0,0,1);pierna(10-v*26,-35,0,0,1);
+  g.save();g.translate(-v*8,-47);g.scale(.62,1);pon(P.cuerpo,0,0);g.restore();
+  pierna(-10+v*24,-35,0,0,0);pierna(10+v*24,-35,0,0,0);pon(P.pecho,v*24,-48);
+  g.fillStyle='#c3272f';g.beginPath();g.roundRect(cab*.8-14,-66,28,9,4.5);g.fill();g.fillStyle='#fff8ec';for(const x of[-8,0,8])g.fillRect(cab*.8+x-1.5,-66,3,9);
+  g.fillStyle='#a81d26';g.beginPath();g.roundRect(cab*.8+3,-60,9,20,3);g.fill();g.fillStyle='#fff8ec';g.fillRect(cab*.8+3,-46,9,3);
+  g.save();g.translate(cab,-79);const o=v*14;
+  pon(P.craneo,0,0);
+  g.fillStyle='#e8707c';g.beginPath();g.roundRect(o-3.5,9,7,11,3.5);g.fill();
+  pon(P.oreja,-15-v*4,6,.18);pon(P.oreja,15-v*4,6,-.18);
+  g.save();g.translate(o,6);g.scale(.95,1);pon(P.morro,0,0);g.restore();pon(P.mono,0,-13);
+  g.fillStyle='#160b07';g.beginPath();g.ellipse(o*1.4,2.5,4.4,3.5,0,0,TAU);g.fill();
+  for(const x of[-7,7]){g.fillStyle='#160b07';g.beginPath();g.arc(x+o*.8,-3.5,3.4,0,TAU);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x+o*.8+1.1,-4.8,1.2,0,TAU);g.fill()}
+  g.restore()}
 function dibujaPerro(t){
   const c=Math.min(1,Math.abs(perro.v)/170),f=perro.fase,s=Math.sin,aire=perro.y<-2?1:0;
   const salto=-Math.abs(s(f))*8*c,cab=s(f+.6)*.09*c;
   g.fillStyle='#8fb3ab66';g.beginPath();g.ellipse(perro.x,suelo+2,46*k*(1+perro.y/400),6*k,0,0,TAU);g.fill();
-  g.save();g.translate(perro.x,suelo+(perro.y+salto)*1);g.scale(k*perro.giro,k);g.rotate(cab-(aire?.22:0));
+  g.save();g.translate(perro.x,suelo+(perro.y+salto)*1);const vuelta=Math.sin(perro.giro*Math.PI/2),fino=1-Math.abs(vuelta);g.translate(0,-9*k*fino);if(Math.abs(vuelta)<.5){g.scale(k,k);deFrente(vuelta,t);g.restore();return}
+  g.scale(k*Math.sign(vuelta)*(.35+.65*Math.abs(vuelta)),k);g.rotate(cab-(aire?.22:0));
   const am=.95*c,del=(o)=>s(f+o)*am-(aire?.7:0),tra=(o)=>s(f+2.5+o)*am+(aire?.6:0),dob=(o,q)=>Math.max(0,q*s(f+o+1.4))*1.1*c;
   pierna(-25,-37,tra(.5),dob(3,1),1);pierna(23,-37,del(.5),-dob(.5,-1)*-1,1);
   // cola
@@ -156,22 +174,23 @@ function mover(d,t){
     const lado=b.x<r?1:b.x>W-r?-1:0;
     if(lado){b.x=lado>0?r:W-r;
       if(b.pase===1){b.pase=2;b.vx=lado*Math.abs(b.vx);p.dir=lado} // rebota: Roscón se gira y sale detrás
-      else b.vx=lado*Math.abs(b.vx)*.8}
+      else b.vx=lado*Math.abs(b.vx)*.5}
     b.a+=b.vx/r*d}
   // Mira siempre hacia donde corre
   const dx=b.x-p.x;
-  if((b.pase===0||b.pase===3)&&Math.abs(dx)>34*k)p.dir=Math.sign(dx);
+  if((b.pase===0||b.pase===3)&&Math.abs(dx)>34*k&&p.giro*p.dir>.95&&t>(p.espera||0)&&Math.sign(dx)!==p.dir){p.dir=Math.sign(dx);p.espera=t+.7}
   const vmax=lim(W*.5,185,520),meta=lim(b.x-p.dir*(hoc+r*.5),40*k,W-40*k),falta=(meta-p.x)*p.dir;
   // Solo avanza de frente, nunca marcha atrás
-  const q=quieto&&!b.tocada?0:p.dir*lim(falta*8,0,vmax);
-  if(p.v*p.dir<0)p.v=0;
-  p.v+=(q-p.v)*Math.min(1,d*8);p.x+=p.v*d;p.fase+=Math.abs(p.v)*d/(17*k);
-  p.giro+=(p.dir-p.giro)*Math.min(1,d*18);
+  const mira=p.giro*p.dir>.6,q=!mira||quieto&&!b.tocada?0:p.dir*lim(falta*8,0,vmax);
+  if(p.v*p.giro<0)p.v=0;
+  p.v+=(q-p.v)*Math.min(1,d*(mira?6:11));p.x+=p.v*d;p.fase+=Math.abs(p.v)*d/(17*k);
+  // Para girarse primero frena y luego da la vuelta poco a poco (medio segundo) con un saltito
+  if(p.giro!==p.dir&&(p.giro*p.dir>-.98||Math.abs(p.v)<45))p.giro=lim(p.giro+p.dir*d*3.6,-1,1);
   if(b.cogida&&p.y>=0&&b.y<suelo-95*k&&Math.abs(dx)<120*k&&!quieto)p.vy=-lim(430*Math.sqrt(k),300,430);
   p.vy+=1500*d;p.y=Math.min(0,p.y+p.vy*d);if(p.y===0)p.vy=0;
   // Empuja la bola contra la pared con la fuerza justa para que, tras rebotar, caiga al otro lado
   const lejos=dx*p.dir;
-  if(!b.cogida&&!quieto&&(b.pase===0||b.pase===3)&&t>(b.libre||0)&&lejos>-34*k&&lejos<hoc+r+6&&b.y>suelo-70*k){
+  if(!b.cogida&&!quieto&&(b.pase===0||b.pase===3)&&t>(b.libre||0)&&mira&&lejos>-34*k&&lejos<hoc+r+6&&b.y>suelo-70*k){
     const pared=p.dir>0?W-r:r,otro=p.dir>0?r+W*.09:W-r-W*.09,camino=Math.abs(pared-b.x)+Math.abs(pared-otro),T=lim(.85+camino/2600,1,1.5);
     b.vx=p.dir*camino/T;b.vy=-(1500*T/2-(suelo-r-b.y)/T);b.pase=1}
 }
@@ -193,7 +212,7 @@ lz.addEventListener('pointerdown',e=>{const p=pos(e);bola.tocada=true;bola.pase=
   if(Math.hypot(p.x-bola.x,p.y-bola.y)<56){bola.cogida=true;dedo=[p]}
   else{bola.vx=lim((p.x-bola.x)*1.7,-700,700);bola.vy=-lim((bola.y-p.y)*2+420,380,900);bola.libre=antes+.3}});
 lz.addEventListener('pointermove',e=>{if(!bola.cogida)return;const p=pos(e);dedo.push(p);if(dedo.length>6)dedo.shift();const r=bola.r*k;bola.a+=(p.x-bola.x)/60;bola.x=lim(p.x,r,W-r);bola.y=lim(p.y,r,suelo-r)});
-const soltar=()=>{if(!bola.cogida)return;bola.cogida=false;const a=dedo[0],z=dedo.at(-1),s=Math.max(.016,(z.t-a.t)/1000);bola.vx=lim((z.x-a.x)/s,-1100,1100);bola.vy=lim((z.y-a.y)/s,-1200,900);bola.libre=antes+.3};
+const soltar=()=>{if(!bola.cogida)return;bola.cogida=false;const a=dedo[0],z=dedo.at(-1),s=Math.max(.016,(z.t-a.t)/1000);bola.vx=lim((z.x-a.x)/s,-750,750);bola.vy=lim((z.y-a.y)/s,-1200,900);bola.libre=antes+.3};
 lz.addEventListener('pointerup',soltar);lz.addEventListener('pointercancel',soltar);
 preparar();addEventListener('resize',preparar);bola.y=suelo-80;requestAnimationFrame(cuadro);
 }
